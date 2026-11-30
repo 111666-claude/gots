@@ -93,7 +93,19 @@ func PmtAccumulatorDoneFunc(b []byte) (bool, error) {
 
 // NewPMT Creates a new PMT from the given bytes.
 // pmtBytes should be concatenated packet payload contents.
-func NewPMT(pmtBytes []byte) (PMT, error) {
+//
+// By default parsing is lenient and performs no CRC validation, matching the
+// historical behavior. Pass WithCRCValidation to strictly verify the
+// MPEG-2 CRC_32 of every PMT section (see validateCRC); a missing, truncated
+// or corrupt section then produces a locatable error. Private sections with
+// the section_syntax_indicator clear (which carry no CRC_32) are skipped.
+func NewPMT(pmtBytes []byte, opts ...Option) (PMT, error) {
+	cfg := applyOptions(opts)
+	if cfg.strictCRC {
+		if err := validateCRC(pmtBytes, pmtTableID, true); err != nil {
+			return nil, err
+		}
+	}
 	pmt := &pmt{}
 	err := pmt.parseTables(pmtBytes)
 	if err != nil {
@@ -446,7 +458,11 @@ func pidIn(pids []int, target int) bool {
 // packet(s) are found or EOF is reached.
 // It returns a new PMT object parsed from the packet(s), if found, and
 // otherwise returns an error.
-func ReadPMT(r io.Reader, pid int) (PMT, error) {
+//
+// By default parsing is lenient and performs no CRC validation, matching the
+// historical behavior. Pass WithCRCValidation to strictly verify the
+// MPEG-2 CRC_32 of every accumulated PMT section before it is parsed.
+func ReadPMT(r io.Reader, pid int, opts ...Option) (PMT, error) {
 	var pkt = &packet.Packet{}
 	var err error
 	var pmt PMT
@@ -467,7 +483,7 @@ func ReadPMT(r io.Reader, pid int) (PMT, error) {
 		}
 		_, err = pmtAcc.WritePacket(pkt)
 		if err == gots.ErrAccumulatorDone {
-			pmt, err = NewPMT(pmtAcc.Bytes())
+			pmt, err = NewPMT(pmtAcc.Bytes(), opts...)
 			if err != nil {
 				return nil, err
 			}

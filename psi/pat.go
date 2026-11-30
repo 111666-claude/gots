@@ -54,7 +54,12 @@ type pat []byte
 // patBytes should be concatenated packet payload contents.
 // If a 188 byte slice is passed in, NewPAT tries to help and
 // treats it as TS packet and builds a PAT from the packet payload.
-func NewPAT(patBytes []byte) (PAT, error) {
+//
+// By default parsing is lenient and performs no CRC validation, matching the
+// historical behavior. Pass WithCRCValidation to strictly verify the
+// MPEG-2 CRC_32 of every PAT section (see validateCRC); a missing, truncated
+// or corrupt section then produces a locatable error.
+func NewPAT(patBytes []byte, opts ...Option) (PAT, error) {
 	if len(patBytes) < 13 {
 		return nil, gots.ErrInvalidPATLength
 	}
@@ -65,6 +70,13 @@ func NewPAT(patBytes []byte) (PAT, error) {
 		var err error
 		patBytes, err = packet.Payload(&pkt)
 		if err != nil {
+			return nil, err
+		}
+	}
+
+	cfg := applyOptions(opts)
+	if cfg.strictCRC {
+		if err := validateCRC(patBytes, patTableID, false); err != nil {
 			return nil, err
 		}
 	}
@@ -126,7 +138,55 @@ func (pat pat) SPTSpmtPID() (int, error) {
 // PAT packet is found or EOF is reached.
 // It returns a new PAT object parsed from the packet, if found, and otherwise
 // returns an error.
-func ReadPAT(r io.Reader) (PAT, error) {
+//
+// By default parsing is lenient and the first PAT packet found is returned,
+// matching the historical behavior. Pass WithCRCValidation to accumulate
+// PAT packets across packet boundaries (so sections that span multiple TS
+// packets are supported) and strictly verify every section's MPEG-2 CRC_32.
+func ReadPAT(r io.Reader, opts ...Option) (PAT, error) {
+	cfg := applyOptions(opts)
+
+	if !cfg.strictCRC {
+		return readPATLenient(r)
+	}
+
+	// Strict mode: accumulate PID 0 payloads until a complete section is
+	// available, then validate its CRC. Accumulation also allows PAT
+	// sections larger than a single TS packet payload.
+	patAcc := packet.NewAccumulator(PmtAccumulatorDoneFunc)
+	var pkt packet.Packet
+	for {
+		if _, err := io.ReadFull(r, pkt[:]); err != nil {
+			if err == io.EOF || err == io.ErrUnexpectedEOF {
+				break
+			}
+			return nil, err
+		}
+		if !packet.IsPat(&pkt) {
+			continue
+		}
+		_, err := patAcc.WritePacket(&pkt)
+		if err == gots.ErrAccumulatorDone {
+			return NewPAT(patAcc.Bytes(), opts...)
+		}
+		if err != nil && err != gots.ErrNoPayloadUnitStartIndicator {
+			return nil, err
+		}
+	}
+
+	// EOF reached: if any payload was accumulated, surface the precise
+	// truncation/CRC error instead of the generic not-found error.
+	if len(patAcc.Bytes()) > 0 {
+		if _, err := NewPAT(patAcc.Bytes(), opts...); err != nil {
+			return nil, err
+		}
+	}
+	return nil, gots.ErrPATNotFound
+}
+
+// readPATLenient implements the historical single-packet ReadPAT behavior
+// without any CRC validation.
+func readPATLenient(r io.Reader) (PAT, error) {
 	var pkt packet.Packet
 	var pat PAT
 	for pat == nil {
