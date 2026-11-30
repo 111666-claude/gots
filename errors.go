@@ -112,4 +112,9 @@ var (
 	ErrAccumulatorDone = errors.New("Accumulation is complete.")
 	// ErrInvalidState should be unreachable but is returned if the accumulator has reached an invalid state
 	ErrAccumulatorInvalidState = errors.New("Accumulator is in an invalid state.")
+	// ErrInvalidPTS is returned when a PTS or DTS value cannot be encoded in a PES header
+	ErrInvalidPTS = errors.New("PTS/DTS value exceeds the 33-bit maximum")
+	// ErrInvalidPESLength is returned when a PES packet is too large to be
+	// represented in the 16-bit PES_packet_length field
+	ErrInvalidPESLength = errors.New("PES packet length exceeds the 16-bit maximum")
 )
