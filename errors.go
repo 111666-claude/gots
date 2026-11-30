@@ -59,6 +59,12 @@ var (
 	ErrNoSplicePoint = errors.New("adaptation field has no splice point")
 	// ErrNoPCR is returned when an attempt is made to access adaptation field PRC that does not exist
 	ErrNoPCR = errors.New("adaptation field has no Program Clock Reference")
+	// ErrPCRBackward is returned when a PCR is smaller than the previous PCR for
+	// its PID without a discontinuity indicator and without looking like a 33-bit
+	// PCR base wraparound (the implied forward gap exceeds the maximum permitted
+	// PCR interval). Such a jump cannot be explained as a normal wraparound, so the
+	// timeline cannot continue the current segment.
+	ErrPCRBackward = errors.New("PCR went backward without a discontinuity indicator")
 	// ErrNoOPCR is returned when an attempt is made to access an adaptation field OPCR that does not exist
 	ErrNoOPCR = errors.New("adaptation field has no Original Program Clock Reference")
 	// ErrNoAdaptationFieldExtension is returned when an attempt is made to access adaptation field's
