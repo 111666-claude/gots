@@ -89,72 +89,81 @@ func readCableLabsEbp(data []byte) (ebp *cableLabsEbp, err error) {
 		return nil, gots.ErrNoPayload
 	}
 
-	index := uint8(0)
+	ebp.DataFieldTag = data[0]
+	ebp.DataFieldLength = data[1]
 
-	ebp.DataFieldTag = data[index]
-	index += uint8(1)
-
-	ebp.DataFieldLength = data[index]
-	index += uint8(1)
+	reader, err := newEBPReader(data, ebp.DataFieldLength)
+	if err != nil {
+		return nil, err
+	}
 
 	// Check if the data is as advertised
 	if ebp.DataFieldLength > 0 {
-		if len(data) >= 7 {
-			ebp.FormatIdentifier = binary.BigEndian.Uint32(data[index : index+4])
-			index += uint8(4)
+		ebp.FormatIdentifier, err = reader.readUint32()
+		if err != nil {
+			return nil, err
+		}
 
-			ebp.DataFlags = data[index]
-			index += uint8(1)
-		} else {
-			return nil, gots.ErrInvalidEBPLength
+		ebp.DataFlags, err = reader.readByte()
+		if err != nil {
+			return nil, err
 		}
 	}
 
 	if ebp.ExtensionFlag() {
-		ebp.ExtensionFlags = data[index]
-		index += uint8(1)
+		ebp.ExtensionFlags, err = reader.readByte()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if ebp.SapFlag() {
-		ebp.SapType = data[index]
-		index += uint8(1)
+		ebp.SapType, err = reader.readByte()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if ebp.GroupingFlag() {
 		var group byte
 		var groupExtFlag bool
-		groupExtFlag = data[index]&0x80 != 0
-		group = data[index] & 0x7F
-		ebp.Grouping = append(ebp.Grouping, group)
-		index += uint8(1)
+		group, err = reader.readByte()
+		if err != nil {
+			return nil, err
+		}
+		groupExtFlag = group&0x80 != 0
+		ebp.Grouping = append(ebp.Grouping, group&0x7F)
 
 		for groupExtFlag {
-			groupExtFlag = data[index]&0x80 != 0
-			group = data[index] & 0x7F
-			ebp.Grouping = append(ebp.Grouping, group)
-			index += uint8(1)
+			group, err = reader.readByte()
+			if err != nil {
+				return nil, err
+			}
+			groupExtFlag = group&0x80 != 0
+			ebp.Grouping = append(ebp.Grouping, group&0x7F)
 		}
 	}
 
 	if ebp.TimeFlag() {
-		ebp.TimeSeconds = binary.BigEndian.Uint32(data[index : index+4])
-		index += uint8(4)
+		ebp.TimeSeconds, err = reader.readUint32()
+		if err != nil {
+			return nil, err
+		}
 
-		ebp.TimeFraction = binary.BigEndian.Uint32(data[index : index+4])
-		index += uint8(4)
+		ebp.TimeFraction, err = reader.readUint32()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if ebp.PartitionFlag() {
-		ebp.PartitionFlags = data[index]
-		index += uint8(1)
+		ebp.PartitionFlags, err = reader.readByte()
+		if err != nil {
+			return nil, err
+		}
 	}
 
-	if index < ebp.DataFieldLength+2 {
-		if int(ebp.DataFieldLength+2) > len(data) {
-			return nil, gots.ErrInvalidEBPLength
-		}
-		ebp.ReservedBytes = data[index : ebp.DataFieldLength+2]
-	}
+	ebp.ReservedBytes = reader.reserved()
 
 	// update the successful read time
 	ebp.SuccessReadTime = time.Now()

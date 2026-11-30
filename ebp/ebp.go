@@ -114,21 +114,80 @@ type baseEbp struct {
 
 // ReadEncoderBoundaryPoint parses and creates an EncoderBoundaryPoint from the given
 // reader. If the bytes do not conform to a know EBP type, an error is returned.
-func ReadEncoderBoundaryPoint(data []byte) (ebp EncoderBoundaryPoint, err error) {
+func ReadEncoderBoundaryPoint(data []byte) (EncoderBoundaryPoint, error) {
 	if len(data) == 0 {
 		return nil, gots.ErrNoEBPData
 	}
 
 	switch data[0] {
 	case ComcastEbpTag:
-		ebp, err = readComcastEbp(data)
+		ebp, err := readComcastEbp(data)
+		if err != nil {
+			return nil, err
+		}
+		return ebp, nil
 	case CableLabsEbpTag:
-		ebp, err = readCableLabsEbp(data)
+		ebp, err := readCableLabsEbp(data)
+		if err != nil {
+			return nil, err
+		}
+		return ebp, nil
 	default:
-		ebp, err = nil, gots.ErrUnrecognizedEbpType
+		return nil, gots.ErrUnrecognizedEbpType
 	}
+}
 
-	return ebp, err
+// ebpReader reads EBP fields while enforcing the data field length declared in
+// the EBP header. Fields are never read from bytes beyond the declared length,
+// even when the provided slice contains additional data, and reading past the
+// declared length results in gots.ErrInvalidEBPLength.
+type ebpReader struct {
+	data  []byte
+	index int
+	limit int
+}
+
+// newEBPReader creates a reader positioned after the tag and length bytes. The
+// declared length must fit within the provided data.
+func newEBPReader(data []byte, length uint8) (*ebpReader, error) {
+	limit := 2 + int(length)
+	if len(data) < limit {
+		return nil, gots.ErrInvalidEBPLength
+	}
+	return &ebpReader{data: data, index: 2, limit: limit}, nil
+}
+
+// remaining returns the number of bytes left within the declared length.
+func (r *ebpReader) remaining() int {
+	return r.limit - r.index
+}
+
+// readByte reads a single byte within the declared length.
+func (r *ebpReader) readByte() (uint8, error) {
+	if r.remaining() < 1 {
+		return 0, gots.ErrInvalidEBPLength
+	}
+	b := r.data[r.index]
+	r.index++
+	return b, nil
+}
+
+// readUint32 reads a big endian uint32 within the declared length.
+func (r *ebpReader) readUint32() (uint32, error) {
+	if r.remaining() < 4 {
+		return 0, gots.ErrInvalidEBPLength
+	}
+	v := ebpEncoding.Uint32(r.data[r.index : r.index+4])
+	r.index += 4
+	return v, nil
+}
+
+// reserved returns all bytes left within the declared length.
+func (r *ebpReader) reserved() []byte {
+	if r.remaining() <= 0 {
+		return nil
+	}
+	return r.data[r.index:r.limit]
 }
 
 func extractUtcTime(seconds uint32, fraction uint32) time.Time {
