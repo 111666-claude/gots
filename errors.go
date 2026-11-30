@@ -76,6 +76,37 @@ var (
 	ErrParsePMTDescriptor = errors.New("unable to parse PMT descriptor")
 	// ErrInvalidPATLength is returned when a PAT cannot be parsed because there are not enough bytes
 	ErrInvalidPATLength = errors.New("too few bytes to parse PAT")
+	// ErrPATIncomplete is returned when a TS stream ends after one or more
+	// valid PAT sections were collected but before every section of the table
+	// (section numbers 0 through last_section_number) was received.
+	ErrPATIncomplete = errors.New("PAT stream ended before all sections of the table were collected")
+	// ErrInvalidPATSection is returned when a PAT section fails structural
+	// validation: wrong table id, section syntax indicator, section number,
+	// last_section_number, or conflicting section content for a section
+	// number already collected for the same table version.
+	ErrInvalidPATSection = errors.New("invalid PAT section")
+	// ErrPATCRC is returned when a PAT section fails its CRC32 check. The
+	// bad section is discarded; retransmitted copies may still complete the
+	// table.
+	ErrPATCRC = errors.New("PAT section CRC32 mismatch")
+	// ErrPATVersionMismatch is returned when a PAT section carrying a
+	// different version_number (or transport_stream_id) arrives while
+	// sections for another version are buffered. The previously buffered,
+	// now superseded sections are discarded and assembly restarts with the
+	// newly received version.
+	ErrPATVersionMismatch = errors.New("PAT version changed before table was complete")
+	// ErrPATProgramConflict is returned when two PAT sections of the same
+	// table version map the same program_number to different PMT PIDs (or
+	// program 0 to different network PIDs). The inconsistent table is
+	// discarded and must be retransmitted.
+	ErrPATProgramConflict = errors.New("conflicting program number to PID mapping in PAT")
+	// ErrContinuityError is returned when the continuity counter of packets
+	// carrying a payload indicates that packets were lost. Any PSI section
+	// that was being assembled across the gap is discarded.
+	ErrContinuityError = errors.New("continuity counter error")
+	// ErrPATBufferLimit is returned when PAT assembly would exceed the
+	// built-in bounds on section size or total buffered table bytes.
+	ErrPATBufferLimit = errors.New("PAT assembler buffer limit exceeded")
 	// ErrNoPayloadUnitStartIndicator should be returned when a packet is expected to have a PUSI and does not.
 	ErrNoPayloadUnitStartIndicator = errors.New("packet does not have payload unit start indicator")
 	// ErrUnknownTableID is returned when PSI is parsed with an unknown table id
