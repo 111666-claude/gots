@@ -22,5 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-// Package pes contains interfaces and operations for packetized elementary stream headers.
+// Package pes contains interfaces and operations for packetized elementary
+// stream headers, and a streaming Reader that reassembles complete PES packets
+// for a PID from a transport stream.
 package pes

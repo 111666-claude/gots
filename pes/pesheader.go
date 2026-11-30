@@ -214,16 +214,7 @@ func NewPESHeader(pesBytes []byte) (PESHeader, error) {
 }
 
 func (pes *pESHeader) optionalFieldsExist() bool {
-	if pes.streamId == STREAM_ID_PADDNG_STREAM ||
-		pes.streamId == STREAM_ID_PRIVATE_STREAM_2 ||
-		pes.streamId == STREAM_ID_ECM_STREAM ||
-		pes.streamId == STREAM_ID_EMM_STREAM ||
-		pes.streamId == STREAM_ID_DSM_CC_STREAM ||
-		pes.streamId == STREAM_ID_ITU_T_H222_1_TYPE_E ||
-		pes.streamId == STREAM_ID_PROGRAM_STREAM_DIRECTORY {
-		return false
-	}
-	return true
+	return hasOptionalPESFields(pes.streamId)
 }
 
 func (pes *pESHeader) PacketStartCodePrefix() uint32 {

@@ -112,4 +112,20 @@ var (
 	ErrAccumulatorDone = errors.New("Accumulation is complete.")
 	// ErrInvalidState should be unreachable but is returned if the accumulator has reached an invalid state
 	ErrAccumulatorInvalidState = errors.New("Accumulator is in an invalid state.")
+	// ErrPESStartCode is returned when a payload unit start indicator was seen on a
+	// PES PID but the payload does not begin with a PES packet start code prefix.
+	ErrPESStartCode = errors.New("payload does not begin with a PES start code")
+	// ErrPESContinuity is returned when the continuity counter of a PES payload packet
+	// is not the expected value. The packet where the discontinuity was seen is dropped
+	// and the reader resumes at the next payload unit start.
+	ErrPESContinuity = errors.New("PES continuity counter discontinuity")
+	// ErrPESTruncated is returned when a PES packet ends before the length declared in
+	// its header has been accumulated. The partial PES packet is discarded.
+	ErrPESTruncated = errors.New("PES packet is truncated or incomplete")
+	// ErrPESTooLarge is returned when a PES packet, declared or unbounded, grows beyond
+	// the maximum size the reader is allowed to buffer.
+	ErrPESTooLarge = errors.New("PES packet exceeds the maximum allowed size")
+	// ErrPESInvalidLength is returned when a PES header is malformed, for example when
+	// the declared length is smaller than its optional header.
+	ErrPESInvalidLength = errors.New("invalid PES header or packet length")
 )
