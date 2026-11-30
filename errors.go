@@ -99,6 +99,10 @@ var (
 	ErrSCTE35MissingOut = errors.New("In descriptor received with no matching out")
 	// ErrSCTE35DescriptorNotFound is returned when a descriptor is closed that's not in the open list
 	ErrSCTE35DescriptorNotFound = errors.New("Cannot close descriptor that's not in the open list")
+	// ErrSCTE35InvalidStateSnapshot is returned when a state snapshot cannot be
+	// restored because it is nil, was not produced by Snapshot, or holds
+	// internally inconsistent state.
+	ErrSCTE35InvalidStateSnapshot = errors.New("Invalid SCTE35 state snapshot")
 	// ErrNilPAT is returned when a PAT is passed into a function for which it cannot be nil.
 	ErrNilPAT = errors.New("Nil PAT not allowed here.")
 	// ErrSyncByteNotFound is returned when a packet sync byte could not be found

@@ -499,6 +499,17 @@ type State interface {
 	// Close acts like Process and acts as if an appropriate close has been
 	// received for this given descriptor.
 	Close(desc SegmentationDescriptor) ([]SegmentationDescriptor, error)
+	// Snapshot captures an independent, in-process copy of the open event
+	// stack, the de-duplication window and the blackout bookkeeping. Fork a
+	// state by taking a snapshot and restoring it onto separate State values;
+	// the branches then evolve independently.
+	Snapshot() StateSnapshot
+	// Restore replaces the state with the captured snapshot. The snapshot is
+	// validated and deep-copied first, so an invalid snapshot returns
+	// gots.ErrSCTE35InvalidStateSnapshot without changing the current state,
+	// and a restored state never shares mutable backing storage with the
+	// snapshot or with any other state restored from it.
+	Restore(snapshot StateSnapshot) error
 }
 
 // SCTE done func is the same as the PMT because they're both psi
